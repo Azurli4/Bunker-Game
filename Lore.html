@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuclear Alert: Terminal Survival</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            background-color: #050505;
+            color: #f3f4f6;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .font-cinematic { font-family: 'Oswald', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* CRT Vignette Overlay */
+        .vignette {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, rgba(0,0,0,0) 50%, rgba(0,0,0,0.85) 100%);
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Screen Shake Animation */
+        @keyframes shake {
+            0% { transform: translate(3px, 3px) rotate(0deg); }
+            10% { transform: translate(-3px, -5px) rotate(-1deg); }
+            20% { transform: translate(-6px, 0px) rotate(2deg); }
+            30% { transform: translate(6px, 5px) rotate(0deg); }
+            40% { transform: translate(3px, -3px) rotate(2deg); }
+            50% { transform: translate(-3px, 5px) rotate(-1deg); }
+            60% { transform: translate(-6px, 3px) rotate(0deg); }
+            70% { transform: translate(6px, 3px) rotate(-2deg); }
+            80% { transform: translate(-3px, -3px) rotate(1deg); }
+            90% { transform: translate(3px, 5px) rotate(0deg); }
+            100% { transform: translate(3px, -5px) rotate(-1deg); }
+        }
+        .anim-shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both infinite;
+        }
+
+        /* Scanline effect */
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 10;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+        
+        /* Terminal Glow Effects */
+        .glow-text { text-shadow: 0 0 5px currentColor; }
+        .item-gain { color: #4ade80; font-weight: bold; text-shadow: 0 0 8px rgba(74, 222, 128, 0.6); }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #09090b; }
+        ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col relative bg-zinc-950">
+
+    <!-- OVERLAYS -->
+    <div class="vignette"></div>
+    <div class="scanlines absolute inset-0 z-40 pointer-events-none"></div>
+    <div id="flash-overlay" class="absolute inset-0 z-[60] pointer-events-none transition-opacity duration-300 bg-white opacity-0"></div>
+
+    <!-- STATE 1: START SCREEN -->
+    <div id="screen-start" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-zinc-950 transition-opacity duration-1000 p-6">
+        <div class="text-center max-w-xl relative z-10">
+            <div class="text-6xl mb-6 animate-pulse drop-shadow-[0_0_15px_rgba(239,68,68,0.5)]">🚨</div>
+            <h1 class="font-cinematic text-5xl md:text-7xl tracking-widest text-zinc-100 mb-2 glow-text">03:14 AM</h1>
+            <div class="h-1 w-24 bg-red-600 mx-auto mb-6 rounded-full shadow-[0_0_10px_rgba(220,38,38,0.8)]"></div>
+            
+            <p class="text-red-400 mb-6 text-lg md:text-xl font-semibold tracking-wide">
+                AN EMERGENCY SIREN IS BEEPING DISTANTLY OUTSIDE YOUR WINDOW...
+            </p>
+            <p class="text-zinc-400 mb-10 text-sm md:text-base leading-relaxed max-w-md mx-auto">
+                A piercing mechanical screech echoes across the dark horizon. The air feels heavy. What do you choose to do?
+            </p>
+            
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="startGame('wake')" onmouseenter="AudioSys.playHover()" class="text-lg font-semibold px-8 py-4 bg-zinc-800 hover:bg-zinc-700 hover:-translate-y-1 text-white border-t border-zinc-600 transition-all duration-300 shadow-xl rounded-lg outline-none focus:ring-2 focus:ring-zinc-400 w-full sm:w-auto">
+                    🛌 WAKE UP
+                </button>
+                <button onclick="startGame('sleep')" onmouseenter="AudioSys.playHover()" class="text-lg font-semibold px-8 py-4 bg-zinc-900 hover:bg-zinc-800 hover:-translate-y-1 text-zinc-500 hover:text-zinc-300 border border-zinc-800 transition-all duration-300 rounded-lg outline-none focus:ring-2 focus:ring-zinc-700 w-full sm:w-auto">
+                    💤 SLEEP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATE 2: CINEMATIC SCREEN -->
+    <div id="screen-cinematic" class="hidden absolute inset-0 z-20 flex flex-col bg-black">
+        <div id="canvas-container" class="flex-1 relative w-full h-full overflow-hidden">
+            <canvas id="cinematic-canvas" class="absolute inset-0 w-full h-full"></canvas>
+        </div>
+        
+        <div class="h-auto bg-zinc-900 border-t border-zinc-800 flex flex-col md:flex-row items-center justify-between p-4 md:p-6 text-center md:text-left z-30 shadow-[0_-10px_30px_rgba(0,0,0,0.8)] gap-4 relative">
+            <div class="flex items-center gap-4">
+                <span class="text-3xl animate-bounce drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]">🚨</span>
+                <div>
+                    <h2 class="font-cinematic text-xl md:text-3xl text-red-500 font-bold tracking-wider glow-text uppercase">Critical Missile Warning</h2>
+                    <p class="text-xs md:text-sm text-zinc-400 font-mono mt-1">TACTICAL NUCLEAR PROJECTILE INCOMING. DETONATION IMMINENT.</p>
+                </div>
+            </div>
+            <button onclick="skipToTerminal()" onmouseenter="AudioSys.playHover()" class="text-sm md:text-base font-bold px-8 py-4 bg-red-600 hover:bg-red-500 text-white rounded-lg shadow-[0_0_15px_rgba(220,38,38,0.5)] transition-all transform active:scale-95 whitespace-nowrap outline-none focus:ring-4 focus:ring-red-400 uppercase tracking-wide">
+                🏃‍♂️ Sprint to Bunker
+            </button>
+        </div>
+    </div>
+
+    <!-- STATE 3: SURVIVAL TERMINAL -->
+    <div id="screen-terminal" class="hidden absolute inset-0 z-20 bg-zinc-950 p-3 md:p-8 flex flex-col items-center justify-center">
+        <div class="w-full max-w-6xl h-full max-h-[850px] flex flex-col md:flex-row gap-4 lg:gap-6">
+            
+            <!-- HUD SIDEBAR -->
+            <div class="w-full md:w-72 lg:w-80 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden shadow-2xl relative">
+                <div class="bg-zinc-800/80 px-4 py-3 border-b border-zinc-700 flex items-center justify-between">
+                    <span class="text-xs font-bold tracking-widest text-zinc-300">SYSTEM VITALS</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></span>
+                </div>
+                
+                <div class="p-4 md:p-5 flex flex-col gap-5 flex-1">
+                    <div class="bg-black/40 rounded-lg p-3 border border-zinc-800/50">
+                        <div class="text-[10px] text-zinc-500 mb-1 font-mono uppercase tracking-widest">Current Status</div>
+                        <div id="hud-status" class="font-bold text-lg text-white font-cinematic tracking-wider uppercase glow-text">INITIALIZING...</div>
+                    </div>
+
+                    <div class="bg-black/40 rounded-lg p-3 border border-zinc-800/50 relative overflow-hidden">
+                        <div class="text-[10px] text-zinc-500 mb-1 font-mono uppercase tracking-widest flex justify-between">
+                            <span>Ext. Radiation</span>
+                            <span class="text-red-500 font-bold hidden glow-text animate-pulse" id="hud-rad-warning">☢️ WARN</span>
+                        </div>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="hud-rad-val" class="font-mono text-3xl font-bold text-emerald-400 glow-text">000.0</span>
+                            <span class="text-xs text-zinc-500 font-mono">mSv/h</span>
+                        </div>
+                        <div class="h-1.5 w-full bg-zinc-900 mt-3 rounded-full overflow-hidden border border-zinc-800">
+                            <div id="hud-rad-bar" class="h-full bg-emerald-400 transition-all duration-300 w-[0%]"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/40 rounded-lg p-4 border border-zinc-800/50 text-xs font-mono text-zinc-400 space-y-3">
+                        <div class="flex justify-between items-center border-b border-zinc-800/50 pb-2">
+                            <span>SHELTER LOCK</span> 
+                            <span id="hud-lock" class="text-red-400 font-bold glow-text">OPEN</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-zinc-800/50 pb-2">
+                            <span>AIR FILTER</span> 
+                            <span id="hud-air" class="text-zinc-600">OFFLINE</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span>INT. TEMP</span> 
+                            <span id="hud-temp" class="text-amber-400 font-bold">RISING</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TERMINAL MAIN AREA -->
+            <div class="flex-1 bg-[#09090b] border border-zinc-800 rounded-xl flex flex-col shadow-2xl relative overflow-hidden">
+                <div class="bg-zinc-900/80 px-6 py-3 border-b border-zinc-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                        <span class="font-mono text-sm font-semibold text-zinc-300 tracking-widest">OS_EMERGENCY_LOG v2.5</span>
+                    </div>
+                    <span class="text-[10px] text-zinc-500 font-mono uppercase border border-zinc-700 px-2 py-0.5 rounded">LOCAL NET: SECURE</span>
+                </div>
+                
+                <div id="terminal-output" class="flex-1 overflow-y-auto p-6 md:p-8 text-zinc-300 text-base md:text-lg leading-relaxed whitespace-pre-wrap font-mono">
+                    <!-- Text typed here -->
+                </div>
+
+                <div id="terminal-choices" class="p-4 md:p-6 border-t border-zinc-800 grid grid-cols-1 gap-3 bg-zinc-900/40 min-h-[160px]">
+                    <!-- Buttons generated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATE 4: GAME OVER / OUTCOME SCREEN -->
+    <div id="screen-end" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/95 px-6 text-center backdrop-blur-sm">
+        <div id="end-emoji" class="text-7xl md:text-8xl mb-6 drop-shadow-2xl">💀</div>
+        <h1 id="end-title" class="font-cinematic text-4xl md:text-7xl font-bold mb-4 tracking-widest uppercase glow-text"></h1>
+        <div class="h-1 w-32 bg-zinc-700 mx-auto mb-6 rounded-full"></div>
+        <p id="end-desc" class="text-base md:text-xl text-zinc-300 mb-10 max-w-2xl leading-relaxed font-mono bg-black/50 p-6 rounded-lg border border-zinc-800"></p>
+        <button onclick="restartGame()" onmouseenter="AudioSys.playHover()" class="text-lg font-semibold px-10 py-4 bg-zinc-800 hover:bg-zinc-700 text-white border-t border-zinc-600 transition-all duration-300 rounded-lg shadow-xl focus:ring-4 focus:ring-zinc-500 outline-none uppercase tracking-widest">
+            🔄 Restart Protocol
+        </button>
+    </div>
+
+    <script>
+        // --- AUDIO ENGINE ---
+        const AudioSys = {
+            ctx: null,
+            sirenOsc: null,
+            sirenGain: null,
+            sirenLfo: null,
+            droneOsc: null,
+            droneGain: null,
+
+            init: function() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+
+            stopAll: function() {
+                if (!this.ctx) return;
+                this.stopSiren();
+                if (this.droneOsc) {
+                    try { this.droneOsc.stop(); } catch(e){}
+                    this.droneOsc = null;
+                }
+                // Suspend and recreate cleanly if needed, or just let garbage collection handle finished ones.
+            },
+
+            playHover: function() {
+                this.init();
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, t);
+                gain.gain.setValueAtTime(0.01, t);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.05);
+            },
+
+            playClick: function(freq = 800, duration = 0.02) {
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, t);
+                
+                // Lowpass filter to make typing sound retro
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 2000;
+
+                gain.gain.setValueAtTime(0.015, t);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+                
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + duration);
+            },
+
+            playOptionSelect: function() {
+                this.init();
+                const t = this.ctx.currentTime;
+                
+                const playTone = (freq, time) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, time);
+                    gain.gain.setValueAtTime(0.08, time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(time);
+                    osc.stop(time + 0.15);
+                };
+                
+                playTone(900, t);
+                playTone(1200, t + 0.08);
+            },
+
+            playEndSound: function(isWin) {
+                this.init();
+                const t = this.ctx.currentTime;
+                
+                if (isWin) {
+                    // Triumphant Chord
+                    [261.63, 329.63, 392.00, 523.25].forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, t + i * 0.1);
+                        gain.gain.setValueAtTime(0.15, t + i * 0.1);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 2.5);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t + i * 0.1);
+                        osc.stop(t + 2.5);
+                    });
+                } else {
+                    // Dissonant Death Drone
+                    [100, 107].forEach((freq) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, t);
+                        osc.frequency.exponentialRampToValueAtTime(freq - 15, t + 2);
+                        gain.gain.setValueAtTime(0.15, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 3);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 3);
+                    });
+                }
+            },
+
+            startDrone: function() {
+                this.init();
+                if (this.droneOsc) return;
+                const t = this.ctx.currentTime;
+                this.droneOsc = this.ctx.createOscillator();
+                this.droneGain = this.ctx.createGain();
+                this.droneOsc.type = 'sine';
+                this.droneOsc.frequency.value = 55;
+                this.droneGain.gain.setValueAtTime(0, t);
+                this.droneGain.gain.linearRampToValueAtTime(0.06, t + 2); // Fade in
+                this.droneOsc.connect(this.droneGain);
+                this.droneGain.connect(this.ctx.destination);
+                this.droneOsc.start(t);
+            },
+
+            playSiren: function() {
+                this.init();
+                this.stopSiren(); // Ensure no duplicates
+                
+                const t = this.ctx.currentTime;
+                this.sirenOsc = this.ctx.createOscillator();
+                this.sirenGain = this.ctx.createGain();
+                this.sirenLfo = this.ctx.createOscillator();
+                const lfoGain = this.ctx.createGain();
+                
+                this.sirenLfo.type = 'sine';
+                this.sirenLfo.frequency.value = 0.55;
+                lfoGain.gain.value = 300; 
+                this.sirenLfo.connect(lfoGain);
+                lfoGain.connect(this.sirenOsc.frequency);
+                
+                this.sirenOsc.type = 'square'; // harsher sound
+                this.sirenOsc.frequency.value = 650;
+                
+                // Lowpass filter to muffle slightly
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 1500;
+
+                this.sirenGain.gain.setValueAtTime(0, t);
+                this.sirenGain.gain.linearRampToValueAtTime(0.035, t + 0.5);
+
+                this.sirenOsc.connect(filter);
+                filter.connect(this.sirenGain);
+                this.sirenGain.connect(this.ctx.destination);
+                
+                this.sirenOsc.start(t);
+                this.sirenLfo.start(t);
+            },
+
+            stopSiren: function() {
+                if (this.sirenOsc && this.ctx) {
+                    try {
+                        const t = this.ctx.currentTime;
+                        this.sirenGain.gain.cancelScheduledValues(t);
+                        this.sirenGain.gain.setValueAtTime(this.sirenGain.gain.value, t);
+                        this.sirenGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+                        this.sirenOsc.stop(t + 0.4);
+                        this.sirenLfo.stop(t + 0.4);
+                    } catch(e) {}
+                    this.sirenOsc = null;
+                    this.sirenLfo = null;
+                }
+            },
+
+            playVaporize: function() {
+                this.init();
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(1200, t);
+                osc.frequency.exponentialRampToValueAtTime(20, t + 1.5);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 1.5);
+            },
+
+            playExplosion: function() {
+                this.init();
+                const t = this.ctx.currentTime;
+
+                // Deep Boom
+                const subOsc = this.ctx.createOscillator();
+                const subGain = this.ctx.createGain();
+                subOsc.type = 'sine';
+                subOsc.frequency.setValueAtTime(150, t);
+                subOsc.frequency.exponentialRampToValueAtTime(20, t + 4);
+                subGain.gain.setValueAtTime(1.8, t);
+                subGain.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+                subOsc.connect(subGain);
+                subGain.connect(this.ctx.destination);
+                subOsc.start(t);
+                subOsc.stop(t + 4.5);
+
+                // Crashing Noise with Sweep
+                const bufferSize = this.ctx.sampleRate * 4;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(3000, t);
+                filter.frequency.exponentialRampToValueAtTime(30, t + 4);
+                
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.setValueAtTime(0.8, t);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(this.ctx.destination);
+                noise.start(t);
+
+                // Tinnitus Ring
+                const ringOsc = this.ctx.createOscillator();
+                const ringGain = this.ctx.createGain();
+                ringOsc.type = 'sine';
+                ringOsc.frequency.setValueAtTime(6500, t);
+                
+                ringGain.gain.setValueAtTime(0, t);
+                ringGain.gain.linearRampToValueAtTime(0.12, t + 0.5); 
+                ringGain.gain.exponentialRampToValueAtTime(0.001, t + 5); 
+                
+                ringOsc.connect(ringGain);
+                ringGain.connect(this.ctx.destination);
+                ringOsc.start(t);
+                ringOsc.stop(t + 5);
+            }
+        };
+
+        // --- CANVAS CINEMATIC RENDERER ---
+        const canvas = document.getElementById('cinematic-canvas');
+        const ctx = canvas.getContext('2d');
+        let animFrameId = null;
+        let cinematicStartTime = null;
+        let particles = [];
+        let explosionTriggered = false;
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            if (!container) return { w: 800, h: 600 };
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.resetTransform();
+            ctx.scale(dpr, dpr);
+            return { w: rect.width, h: rect.height };
+        }
+
+        function createExplosionParticles(impactX, impactY) {
+            particles = [];
+            for (let i = 0; i < 150; i++) {
+                particles.push({
+                    type: 'stem', x: impactX + (Math.random() - 0.5) * 40, y: impactY,
+                    vx: (Math.random() - 0.5) * 2, vy: -(Math.random() * 5 + 1),
+                    size: Math.random() * 15 + 10, color: Math.random() > 0.5 ? '#f97316' : '#ea580c',
+                    alpha: 1, life: 0, maxLife: Math.random() * 150 + 100
+                });
+            }
+            for (let i = 0; i < 280; i++) {
+                const angle = (Math.random() * Math.PI) + Math.PI;
+                const speed = Math.random() * 7 + 2;
+                particles.push({
+                    type: 'cap', x: impactX, y: impactY - 120,
+                    vx: Math.cos(angle) * speed * 2.8, vy: Math.sin(angle) * speed * 1.8 - 3,
+                    size: Math.random() * 25 + 15, color: Math.random() > 0.3 ? '#fbbf24' : (Math.random() > 0.6 ? '#ef4444' : '#ffffff'),
+                    alpha: 1, life: 0, maxLife: Math.random() * 180 + 100
+                });
+            }
+            for (let i = 0; i < 120; i++) {
+                const angle = Math.random() * Math.PI - Math.PI;
+                const speed = Math.random() * 15 + 5;
+                particles.push({
+                    type: 'ember', x: impactX, y: impactY,
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                    size: Math.random() * 4 + 1, color: '#fef08a',
+                    alpha: 1, life: 0, maxLife: Math.random() * 100 + 60
+                });
+            }
+        }
+
+        function renderCinematic(timestamp) {
+            if (!cinematicStartTime) cinematicStartTime = timestamp;
+            const elapsed = (timestamp - cinematicStartTime) / 1000;
+            const { w, h } = resizeCanvas();
+            
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 40; i++) {
+                const starX = (Math.sin(i * 99) * 0.5 + 0.5) * w;
+                const starY = (Math.cos(i * 33) * 0.5 + 0.5) * (h * 0.6);
+                ctx.globalAlpha = (Math.sin(elapsed * 3 + i) * 0.3 + 0.7);
+                ctx.fillRect(starX, starY, 2, 2);
+            }
+            ctx.globalAlpha = 1.0;
+
+            const groundY = h * 0.75;
+            ctx.fillStyle = '#0a0a0f';
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, groundY);
+            const bWidth = w / 12;
+            for (let i = 0; i <= 12; i++) {
+                const bH = (Math.sin(i * 17.3) * 0.3 + 0.5) * (h * 0.25);
+                ctx.lineTo(i * bWidth, groundY - bH);
+                ctx.lineTo((i + 0.8) * bWidth, groundY - bH);
+            }
+            ctx.lineTo(w, groundY);
+            ctx.lineTo(w, h);
+            ctx.fill();
+
+            const towerX = w * 0.25;
+            const towerY = groundY - 80;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(towerX - 10, groundY);
+            ctx.lineTo(towerX, towerY);
+            ctx.lineTo(towerX + 10, groundY);
+            ctx.stroke();
+
+            const flashRate = (Math.sin(elapsed * 12) + 1) / 2;
+            ctx.fillStyle = `rgba(239, 68, 68, ${0.2 + flashRate * 0.8})`;
+            ctx.beginPath();
+            ctx.arc(towerX, towerY, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            const impactX = w * 0.7;
+            const impactY = groundY - 10;
+            const missileDuration = 2.8;
+
+            if (elapsed < missileDuration) {
+                const progress = elapsed / missileDuration;
+                const startX = w * 0.85;
+                const startY = -80;
+                const curX = startX + (impactX - startX) * progress;
+                const curY = startY + (impactY - startY) * progress;
+                const angle = Math.atan2(impactY - startY, impactX - startX);
+
+                ctx.fillStyle = '#fbbf24';
+                for (let k = 0; k < 6; k++) {
+                    const flameDist = Math.random() * 45 + 25; 
+                    ctx.beginPath();
+                    ctx.arc(curX - Math.cos(angle) * flameDist + (Math.random()-0.5)*10,
+                            curY - Math.sin(angle) * flameDist + (Math.random()-0.5)*10,
+                            Math.random() * 7 + 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.save();
+                ctx.translate(curX, curY);
+                ctx.rotate(angle);
+
+                const bombGrad = ctx.createLinearGradient(-30, -15, 30, 15);
+                bombGrad.addColorStop(0, '#657253');
+                bombGrad.addColorStop(0.5, '#3f4a2e');
+                bombGrad.addColorStop(1, '#1a1f13');
+
+                ctx.fillStyle = bombGrad;
+                ctx.beginPath();
+                ctx.moveTo(30, 0); 
+                ctx.bezierCurveTo(15, -20, -15, -20, -25, -12); 
+                ctx.lineTo(-25, 12); 
+                ctx.bezierCurveTo(-15, 20, 15, 20, 30, 0); 
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#2c3321';
+                ctx.beginPath(); ctx.moveTo(-15, -18); ctx.lineTo(-32, -30); ctx.lineTo(-32, -12); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(-15, 18); ctx.lineTo(-32, 30); ctx.lineTo(-32, 12); ctx.fill();
+                ctx.fillStyle = '#3a442a';
+                ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-30, -5); ctx.lineTo(-30, 5); ctx.fill();
+                ctx.fillStyle = '#111'; ctx.fillRect(-32, -10, 6, 20);
+                ctx.fillStyle = '#eab308';
+                ctx.beginPath(); ctx.moveTo(4, -17.5); ctx.lineTo(10, -16); ctx.lineTo(10, 16); ctx.lineTo(4, 17.5); ctx.fill();
+                ctx.fillStyle = '#000'; ctx.fillRect(6, -2, 2, 4);
+                ctx.restore();
+
+            } else {
+                const explTime = elapsed - missileDuration;
+
+                if (!explosionTriggered) {
+                    explosionTriggered = true;
+                    AudioSys.stopSiren();
+                    AudioSys.playExplosion();
+                    createExplosionParticles(impactX, impactY);
+                    
+                    document.body.classList.add('anim-shake');
+                    const flash = document.getElementById('flash-overlay');
+                    flash.style.opacity = '1';
+                    setTimeout(() => flash.style.opacity = '0', 800);
+                    setTimeout(() => document.body.classList.remove('anim-shake'), 1400);
+                }
+
+                const shockR1 = explTime * 500;
+                const shockR2 = explTime * 350;
+                ctx.lineWidth = 10;
+                ctx.strokeStyle = `rgba(254, 215, 170, ${Math.max(0, 1 - explTime / 1.5)})`;
+                ctx.beginPath(); ctx.ellipse(impactX, impactY, shockR1, shockR1 * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+                
+                ctx.lineWidth = 5;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, 1 - explTime)})`;
+                ctx.beginPath(); ctx.ellipse(impactX, impactY, shockR2, shockR2 * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
+
+                particles.forEach(p => {
+                    p.life++; p.x += p.vx; p.y += p.vy;
+                    p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+                    if (p.type === 'stem') { p.vy *= 0.95; p.size += 0.3; }
+                    else if (p.type === 'cap') { p.vx *= 0.92; p.vy *= 0.92; p.size += 0.5; p.y -= 0.5; }
+                    else if (p.type === 'ember') { p.vy += 0.2; }
+
+                    ctx.fillStyle = p.color; ctx.globalAlpha = p.alpha;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+                });
+                ctx.globalAlpha = 1.0;
+
+                const blastGrad = ctx.createRadialGradient(impactX, impactY - 50, 10, impactX, impactY - 50, Math.min(250, explTime * 200));
+                blastGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.max(0, 1 - explTime/2)})`);
+                blastGrad.addColorStop(0.2, `rgba(251, 191, 36, ${Math.max(0, 0.9 - explTime/3)})`);
+                blastGrad.addColorStop(0.5, `rgba(239, 68, 68, ${Math.max(0, 0.6 - explTime/4)})`);
+                blastGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = blastGrad;
+                ctx.beginPath(); ctx.arc(impactX, impactY - 50, 300, 0, Math.PI * 2); ctx.fill();
+
+                if (explTime > 4.5) { skipToTerminal(); return; }
+            }
+
+            const fThick = Math.min(w, h) * 0.06;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, w, fThick); ctx.fillRect(0, h - fThick, w, fThick);
+            ctx.fillRect(0, 0, fThick, h); ctx.fillRect(w - fThick, 0, fThick, h);
+            ctx.fillRect(w * 0.5 - fThick * 0.3, 0, fThick * 0.6, h);
+            ctx.fillRect(0, h * 0.5 - fThick * 0.3, w, fThick * 0.6);
+
+            const headR = Math.min(w, h) * 0.09;
+            const headX = fThick + headR * 1.2;
+            const headY = h - fThick - headR * 1.1;
+
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+            ctx.shadowBlur = 15;
+
+            ctx.beginPath();
+            ctx.moveTo(headX - headR * 0.25, headY + headR * 0.8);
+            ctx.lineTo(headX + headR * 0.25, headY + headR * 0.8);
+            ctx.lineTo(headX + headR * 0.35, h);
+            ctx.lineTo(headX - headR * 0.45, h);
+            ctx.closePath(); ctx.fill();
+
+            ctx.beginPath(); ctx.arc(headX, headY, headR, 0, Math.PI * 2); ctx.fill();
+
+            ctx.shadowBlur = 0; ctx.fillStyle = '#000000';
+            ctx.beginPath(); ctx.arc(headX + headR * 0.45, headY - headR * 0.1, headR * 0.15, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            animFrameId = requestAnimationFrame(renderCinematic);
+        }
+
+        // --- HUD & TERMINAL STATE MANAGER ---
+        const screenStart = document.getElementById('screen-start');
+        const screenCinematic = document.getElementById('screen-cinematic');
+        const screenTerminal = document.getElementById('screen-terminal');
+        const screenEnd = document.getElementById('screen-end');
+        
+        const hudStatus = document.getElementById('hud-status');
+        const hudRadVal = document.getElementById('hud-rad-val');
+        const hudRadBar = document.getElementById('hud-rad-bar');
+        const hudRadWarning = document.getElementById('hud-rad-warning');
+        const hudLock = document.getElementById('hud-lock');
+        const hudAir = document.getElementById('hud-air');
+        const hudTemp = document.getElementById('hud-temp');
+
+        let currentRads = 0;
+        let radInterval = null;
+
+        function showScreen(target) {
+            [screenStart, screenCinematic, screenTerminal, screenEnd].forEach(s => s.classList.add('hidden'));
+            target.classList.remove('hidden');
+        }
+
+        function startGame(choice) {
+            AudioSys.init();
+
+            if (choice === 'sleep') {
+                AudioSys.playVaporize();
+                const flash = document.getElementById('flash-overlay');
+                flash.style.opacity = '1';
+                setTimeout(() => {
+                    flash.style.opacity = '0';
+                    endGame('💀', 'VAPORIZED IN BED', 'You chose to remain asleep. The 100-megaton thermal flash incinerated your room in 0.001 seconds. You felt nothing.', 'text-red-500');
+                }, 800);
+            } else {
+                showScreen(screenCinematic);
+                AudioSys.playSiren();
+                cinematicStartTime = null;
+                explosionTriggered = false;
+                animFrameId = requestAnimationFrame(renderCinematic);
+            }
+        }
+
+        function skipToTerminal() {
+            AudioSys.stopSiren();
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            showScreen(screenTerminal);
+            AudioSys.startDrone();
+            startTerminalStory();
+        }
+
+        function restartGame() {
+            AudioSys.stopAll();
+            
+            // Fix Glitch: Fully clear intervals, state variables, and UI text
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            if (radInterval) clearInterval(radInterval);
+            if (typeTimer) clearInterval(typeTimer);
+            
+            cinematicStartTime = null;
+            explosionTriggered = false;
+            currentRads = 0;
+            hudRadVal.innerText = "000.0";
+            hudRadBar.style.width = "0%";
+            document.getElementById('flash-overlay').style.opacity = '0';
+            
+            showScreen(screenStart);
+        }
+
+        function updateHUD(node) {
+            hudStatus.innerText = node.hud.status;
+            
+            hudLock.innerText = node.hud.lock || "OPEN";
+            hudLock.className = node.hud.lock === "SEALED" ? "text-emerald-400 font-bold glow-text" : "text-red-400 font-bold glow-text";
+            
+            hudAir.innerText = node.hud.air || "OFFLINE";
+            if (node.hud.air === "ONLINE" || node.hud.air === "OVERDRIVE") hudAir.className = "text-emerald-400 font-bold glow-text";
+            else if (node.hud.air === "TOXIC" || node.hud.air === "LETHAL") hudAir.className = "text-red-500 font-bold glow-text animate-pulse";
+            else hudAir.className = "text-zinc-600 font-bold";
+            
+            hudTemp.innerText = node.hud.temp || "RISING";
+            if (node.hud.temp === "STABLE" || node.hud.temp === "OPTIMAL") hudTemp.className = "text-emerald-400 font-bold glow-text";
+            else if (node.hud.temp === "COLD") hudTemp.className = "text-blue-400 font-bold glow-text";
+            else hudTemp.className = "text-amber-400 font-bold glow-text";
+
+            if (radInterval) clearInterval(radInterval);
+            const targetRads = node.hud.targetRads;
+            
+            radInterval = setInterval(() => {
+                if (Math.abs(currentRads - targetRads) < 1) {
+                    currentRads = targetRads;
+                    clearInterval(radInterval);
+                } else {
+                    currentRads += (targetRads - currentRads) * 0.1;
+                }
+                
+                hudRadVal.innerText = currentRads.toFixed(1);
+                
+                let colorClass = 'bg-emerald-400';
+                let textClass = 'text-emerald-400';
+                hudRadWarning.classList.add('hidden');
+
+                if (currentRads > 1500) {
+                    colorClass = 'bg-red-500';
+                    textClass = 'text-red-500 font-bold animate-pulse';
+                    hudRadWarning.classList.remove('hidden');
+                } else if (currentRads > 500) {
+                    colorClass = 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]';
+                    textClass = 'text-amber-400';
+                }
+
+                hudRadVal.className = `font-mono text-3xl glow-text ${textClass}`;
+                
+                const pct = Math.min(100, (currentRads / 3000) * 100);
+                hudRadBar.style.width = `${pct}%`;
+                hudRadBar.className = `h-full transition-all duration-100 ${colorClass}`;
+
+            }, 50);
+        }
+
+        function endGame(emoji, title, desc, titleColor = 'text-red-500') {
+            AudioSys.stopAll();
+            
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            if (radInterval) clearInterval(radInterval);
+            if (typeTimer) clearInterval(typeTimer);
+            
+            const isWin = titleColor.includes('emerald') || titleColor.includes('amber');
+            AudioSys.playEndSound(isWin);
+
+            showScreen(screenEnd);
+            document.getElementById('end-emoji').innerText = emoji;
+            const t = document.getElementById('end-title');
+            t.innerText = title;
+            t.className = `font-cinematic text-4xl md:text-7xl font-bold mb-4 tracking-widest uppercase glow-text ${titleColor}`;
+            document.getElementById('end-desc').innerText = desc;
+        }
+
+        // --- EXPANDED TERMINAL STORY DATA ---
+        const storyData = {
+            start: {
+                hud: { status: "IMPACT WARNING", targetRads: 45.5, lock: "OPEN", air: "OFFLINE", temp: "RISING" },
+                text: "CRITICAL EMERGENCY ALERT\n> THERMAL DETONATION CONFIRMED 3.2 MILES OUT.\n> Shockwave velocity: 850 MPH. Impact in: ~28 SECONDS.\n> The house is shuddering violently. You must make a choice NOW.",
+                choices: [
+                    { label: "Sprint immediately (Save Time)", next: "sprint_early" },
+                    { label: "Grab Tactical Bag (Takes Time)", next: "grab_bag" },
+                    { label: "Check Ham Radio", next: "radio_delay" }
+                ]
+            },
+            radio_delay: {
+                hud: { status: "FATAL ERROR", targetRads: 2500, lock: "OPEN", air: "OFFLINE", temp: "CRITICAL" },
+                text: "You frantically twist the dials in the pitch black, wasting 12 precious seconds...\n> '...STATIC... MULTIPLE WARHEADS... SEEK DEEP SHELTER IMMEDIA-- STATIC...'\n> BOOM! The shockwave obliterates the roof.",
+                choices: [],
+                end: { emoji: "💀", title: "CRUSHED BY COLLAPSE", desc: "You wasted crucial seconds checking the radio instead of moving to the shelter." }
+            },
+            sprint_early: {
+                hud: { status: "TIME ADVANTAGE", targetRads: 150.0, lock: "OPEN", air: "OFFLINE", temp: "WARM" },
+                text: "By sprinting out immediately, you beat the initial heat wave! You have extra time before the shockwave hits.\n> You stand by the bunker hatch. The nearby tool shed is unlocked.",
+                choices: [
+                    { label: "Search Shed for supplies", next: "shed_search" },
+                    { label: "Patiently unlock bunker hatch", next: "hatch_patient" }
+                ]
+            },
+            shed_search: {
+                hud: { status: "SCAVENGING", targetRads: 250.0, lock: "OPEN", air: "OFFLINE", temp: "HOT" },
+                text: "You rush into the shed and grab a <span class='item-gain'>+HEAVY WRENCH</span> and a <span class='item-gain'>+FLARE</span>!\n> The sky turns blinding white. The shockwave is seconds away!",
+                choices: [
+                    { label: "Rush to hatch and pry it", next: "hatch_wrench" }
+                ]
+            },
+            hatch_patient: {
+                hud: { status: "UNLOCKING", targetRads: 180.0, lock: "UNLATCHING", air: "OFFLINE", temp: "HOT" },
+                text: "Using your extra time, you carefully bypass the fried keypad in the dark and engage the manual release without jamming it.\n> The heavy door swings open smoothly.",
+                choices: [
+                    { label: "Enter and seal the vault", next: "bunker_barebones" }
+                ]
+            },
+            hatch_wrench: {
+                hud: { status: "FORCING LOCK", targetRads: 400.0, lock: "UNLATCHING", air: "OFFLINE", temp: "SPIKING" },
+                text: "The EMP fried the keypad. You use the heavy wrench to smash the locking pin!\n> The hatch gives way just as the air begins to literally catch fire.",
+                choices: [
+                    { label: "Dive in and seal it!", next: "bunker_tools" }
+                ]
+            },
+            grab_bag: {
+                hud: { status: "EVACUATING", targetRads: 350.2, lock: "OPEN", air: "OFFLINE", temp: "SPIKING" },
+                text: "You snag your tactical bag (<span class='item-gain'>+FLASHLIGHT</span>, <span class='item-gain'>+GAS MASK</span>, <span class='item-gain'>+CROWBAR</span>).\n> You kick open the back door. The sky is an apocalyptic inferno of orange! You have almost no time left.",
+                choices: [
+                    { label: "Sprint to Bunker Hatch", next: "hatch_bag" },
+                    { label: "Take cover behind brick wall", next: "brick_wall" }
+                ]
+            },
+            brick_wall: {
+                hud: { status: "TERMINATED", targetRads: 4000, lock: "OPEN", air: "OFFLINE", temp: "4000°F" },
+                text: "You dive behind the thick garden wall, praying it holds...\n> A THERMAL WAVE SWEEPS THROUGH.\n> The masonry instantly disintegrates into molten slag.",
+                choices: [],
+                end: { emoji: "🔥", title: "VAPORIZED IN YARD", desc: "A brick wall offers zero protection against a nuclear thermal blast wave." }
+            },
+            hatch_bag: {
+                hud: { status: "BREACHING", targetRads: 1200.5, lock: "JAMMED", air: "OFFLINE", temp: "CRITICAL" },
+                text: "You reach the heavy steel bunker hatch! The keypad is fried.\n> Flicking on your flashlight, you spot the emergency manual bypass wheel.",
+                choices: [
+                    { label: "Use Crowbar on Crank Wheel", next: "bunker_perfect" },
+                    { label: "Yank Override Lever wildly", next: "bunker_damaged" }
+                ]
+            },
+            bunker_barebones: {
+                hud: { status: "SEALED - NO POWER", targetRads: 45.0, lock: "SEALED", air: "OFFLINE", temp: "STABLE" },
+                text: "You seal the hatch just as the world ends in a deafening roar above you.\n> The bunker is pitch black. The automated life-support generator is offline. Without tools or light, you can't see the fuse box.",
+                choices: [
+                    { label: "Fumble blindly for the fuse box", next: "fuse_fail" },
+                    { label: "Conserve oxygen and wait", next: "wait_suffocate" }
+                ]
+            },
+            bunker_tools: {
+                 hud: { status: "SEALED - LOW POWER", targetRads: 35.0, lock: "SEALED", air: "OFFLINE", temp: "STABLE" },
+                 text: "You slam the hatch closed as the shockwave rattles the concrete.\n> It's dark, but you strike the flare! In the red glow, you see the blown generator fuse box. You have your wrench.",
+                 choices: [
+                     { label: "Bypass the fuse with the wrench", next: "fuse_success_wrench" }
+                 ]
+            },
+            bunker_damaged: {
+                hud: { status: "SEALED - LEAKING", targetRads: 450.5, lock: "COMPROMISED", air: "OFFLINE", temp: "RISING" },
+                text: "You yanked the lever too hard, damaging the primary seal! The shockwave hits, pushing highly radioactive dust into the room.\n> You have your tactical bag, but the air is getting toxic fast.",
+                choices: [
+                    { label: "Put on Gas Mask", next: "mask_survival" },
+                    { label: "Try to fix the door seal", next: "door_fix_fail" }
+                ]
+            },
+            bunker_perfect: {
+                hud: { status: "SECURED", targetRads: 15.2, lock: "SEALED", air: "ONLINE", temp: "STABLE" },
+                text: "FLAWLESS ENTRY.\n> You unlocked the seal perfectly using your tools. The bunker is secure and the generator hums to life. But the main water valve seems stuck, and the air filter is running on low.",
+                choices: [
+                    { label: "Use Crowbar to force water valve", next: "water_success" },
+                    { label: "Re-route power to air filter", next: "air_success" }
+                ]
+            },
+            fuse_fail: {
+                hud: { status: "SYSTEM FAILURE", targetRads: 40.0, lock: "SEALED", air: "CRITICAL", temp: "COLD" },
+                text: "You fumble in the pitch black, accidentally severing the main power cable. The air filtration system will never turn on.",
+                choices: [],
+                end: { emoji: "💀", title: "SUFFOCATION", desc: "You survived the blast, but without a light source or tools, you couldn't restore life support. You slowly ran out of oxygen in the dark.", color: "text-red-500" }
+            },
+            wait_suffocate: {
+                hud: { status: "OXYGEN DEPLETING", targetRads: 40.0, lock: "SEALED", air: "CRITICAL", temp: "COLD" },
+                text: "You sit in the absolute darkness, listening to your own breathing. Slowly, the air grows thick and heavy. You fall asleep and never wake up.",
+                choices: [],
+                end: { emoji: "💤", title: "SILENT END", desc: "You survived the blast, but doing nothing meant the stagnant air eventually ran out.", color: "text-red-500" }
+            },
+            fuse_success_wrench: {
+                hud: { status: "SYSTEM ONLINE", targetRads: 12.0, lock: "SEALED", air: "ONLINE", temp: "OPTIMAL" },
+                text: "Using the flare for light and the wrench to bridge the blown fuse, the generator roars to life!\n> Air filtration kicks in. The warm overhead lights flicker on.",
+                choices: [],
+                end: { emoji: "🛠️", title: "MECHANICAL SURVIVAL", desc: "Your quick thinking in the shed saved you. You have power, air, and shelter to outlast the fallout.", color: "text-emerald-400" }
+            },
+            mask_survival: {
+                 hud: { status: "TOXIC ENVIRONMENT", targetRads: 120.0, lock: "COMPROMISED", air: "TOXIC", temp: "STABLE" },
+                 text: "You snap the gas mask over your face just as the bunker fills with radioactive ash.\n> It's a grim existence, and you'll have to leave sooner than planned, but you are alive.",
+                 choices: [],
+                 end: { emoji: "🤿", title: "CONTAMINATED SURVIVAL", desc: "You survived the blast, but the bunker seal is damaged. Thanks to your gas mask, you'll live long enough to attempt a surface escape.", color: "text-amber-400" }
+            },
+            door_fix_fail: {
+                hud: { status: "RADIATION SPIKE", targetRads: 5000.0, lock: "BROKEN", air: "LETHAL", temp: "HOT" },
+                text: "You breathe in heavily as you try to fix the massive steel door. Searing pain fills your lungs as the hot, radioactive fallout pours into your chest.",
+                choices: [],
+                end: { emoji: "☢️", title: "ACUTE RADIATION POISONING", desc: "You prioritized the door over your own lungs. The dose was lethal within minutes.", color: "text-red-500" }
+            },
+            water_success: {
+                 hud: { status: "RESOURCE ABUNDANT", targetRads: 10.0, lock: "SEALED", air: "ONLINE", temp: "OPTIMAL" },
+                 text: "You pop the water valve open with your crowbar! Fresh water flows into the reservoir. You are fully secured with all necessities.",
+                 choices: [],
+                 end: { emoji: "💧", title: "LONG-TERM SURVIVAL", desc: "You have power, air, and a steady water supply. You are perfectly positioned to survive the nuclear winter in comfort.", color: "text-emerald-400" }
+            },
+            air_success: {
+                 hud: { status: "AIR PURIFIED", targetRads: 8.0, lock: "SEALED", air: "OVERDRIVE", temp: "OPTIMAL" },
+                 text: "You reroute the power to the NBC filtration system. The air inside becomes crisp and completely scrubbed of any trace radiation.",
+                 choices: [],
+                 end: { emoji: "🌬️", title: "CLEAN AIR SURVIVAL", desc: "You secured the absolute best air quality possible. While water might get tight later, you are safe from the invisible killers.", color: "text-emerald-400" }
+            }
+        };
+
+        const terminalOutput = document.getElementById('terminal-output');
+        const terminalChoices = document.getElementById('terminal-choices');
+        let typeTimer = null;
+
+        function renderTerminalNode(nodeId) {
+            const node = storyData[nodeId];
+            if (!node) return;
+
+            terminalOutput.innerHTML = '';
+            terminalChoices.innerHTML = '';
+            updateHUD(node);
+
+            let i = 0;
+            const fullText = node.text;
+            let isTag = false;
+            let tagBuffer = "";
+
+            // Fix Glitch: Prevent overlapping intervals if buttons are clicked rapidly
+            if (typeTimer) clearInterval(typeTimer);
+
+            typeTimer = setInterval(() => {
+                if (i < fullText.length) {
+                    const char = fullText.charAt(i);
+                    
+                    if (char === '<') isTag = true;
+                    
+                    if (isTag) {
+                        tagBuffer += char;
+                        if (char === '>') {
+                            terminalOutput.innerHTML += tagBuffer;
+                            isTag = false;
+                            tagBuffer = "";
+                        }
+                    } else {
+                        if (char === '\n') terminalOutput.innerHTML += '<br><br>';
+                        else terminalOutput.innerHTML += char;
+                        
+                        if (i % 3 === 0) AudioSys.playClick(800 + Math.random()*200, 0.015);
+                    }
+                    
+                    // Keep scroll cleanly at the bottom
+                    terminalOutput.scrollTo(0, terminalOutput.scrollHeight);
+                    i++;
+                } else {
+                    clearInterval(typeTimer);
+
+                    if (node.end) {
+                        setTimeout(() => {
+                            endGame(node.end.emoji, node.end.title, node.end.desc, node.end.color || 'text-red-500');
+                        }, 2000);
+                    } else if (node.choices) {
+                        node.choices.forEach(c => {
+                            const btn = document.createElement('button');
+                            btn.className = "w-full p-4 border border-zinc-700 bg-zinc-800/80 hover:bg-zinc-700 hover:border-zinc-500 text-zinc-200 font-semibold text-left text-sm md:text-base rounded-xl transition-all duration-200 shadow-md flex items-center justify-between group focus:ring-2 focus:ring-zinc-400 outline-none";
+                            
+                            btn.innerHTML = `
+                                <span>${c.label}</span>
+                                <span class="text-zinc-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-transform font-mono font-bold">EXECUTE ></span>
+                            `;
+                            
+                            btn.onmouseenter = () => AudioSys.playHover();
+                            btn.onclick = () => {
+                                AudioSys.playOptionSelect();
+                                renderTerminalNode(c.next);
+                            };
+                            terminalChoices.appendChild(btn);
+                        });
+                    }
+                }
+            }, 18);
+        }
+
+        function startTerminalStory() {
+            renderTerminalNode('start');
+        }
+
+        window.addEventListener('click', () => AudioSys.init(), { once: true });
+        window.addEventListener('touchstart', () => AudioSys.init(), { once: true });
+    </script>
+</body>
+</html>
